@@ -2,6 +2,10 @@
 using ZentrixLabs.FalconConsoleDemo.Models;
 using ZentrixLabs.FalconConsoleDemo.Utilities;
 using ZentrixLabs.FalconSdk.Services;
+using ZentrixLabs.FalconSdk.Configuration;
+using ZentrixLabs.FalconSdk.Models;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ZentrixLabs.FalconConsoleDemo.Demos
 {
@@ -19,7 +23,7 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Authentication failed: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             ConsoleHelpers.WaitForUser();
@@ -35,20 +39,29 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
 
             try
             {
-                var deviceIds = await deviceService.GetDeviceIdsAsync(hostname);
-                if (deviceIds.Count == 0)
+                var result = await deviceService.GetDeviceIdsAsync(hostname);
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get device IDs.");
+                }
+                else if (result.Data == null || result.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("⚠️", "[Warning]")} No device IDs found for that hostname.");
                 }
                 else
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Found device IDs:");
-                    foreach (var id in deviceIds)
+                    foreach (var id in result.Data)
                     {
                         Console.WriteLine($" - {id}");
                     }
 
-                    DemoContext.LastUsedAid = deviceIds.FirstOrDefault();
+                    DemoContext.LastUsedAid = result.Data.FirstOrDefault();
                     if (!string.IsNullOrEmpty(DemoContext.LastUsedAid))
                     {
                         Console.WriteLine();
@@ -58,7 +71,7 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching device IDs: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             Console.WriteLine();
@@ -93,22 +106,31 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
 
             try
             {
-                var details = await deviceService.GetDeviceDetailsAsync(aid);
-                if (details == null)
+                var result = await deviceService.GetDeviceDetailsAsync(aid);
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get device details.");
+                }
+                else if (result.Data == null)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("⚠️", "[Warning]")} No details found for this AID.");
                 }
                 else
                 {
-                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Device ID: {details.DeviceId}");
-                    Console.WriteLine($"   Hostname: {details.Hostname}");
-                    Console.WriteLine($"   OS: {details.OSVersion}");
-                    Console.WriteLine($"   Kernel: {details.KernelVersion}");
+                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Device ID: {result.Data.DeviceId}");
+                    Console.WriteLine($"   Hostname: {result.Data.Hostname}");
+                    Console.WriteLine($"   OS: {result.Data.OSVersion}");
+                    Console.WriteLine($"   Kernel: {result.Data.KernelVersion}");
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching device details: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             Console.WriteLine();
@@ -143,15 +165,24 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
 
             try
             {
-                var vulnIds = await spotlightService.GetVulnerabilityIdsForHostAsync(aid);
-                if (vulnIds.Count == 0)
+                var result = await spotlightService.GetVulnerabilityIdsForHostAsync(aid);
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get vulnerability IDs.");
+                }
+                else if (result.Data == null || result.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} No vulnerabilities found for this device.");
                 }
                 else
                 {
-                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Found {vulnIds.Count} vulnerability IDs:");
-                    foreach (var id in vulnIds)
+                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Found {result.Data.Count} vulnerability IDs:");
+                    foreach (var id in result.Data)
                     {
                         Console.WriteLine($" - {id}");
                     }
@@ -159,7 +190,7 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching vulnerability IDs: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             Console.WriteLine();
@@ -194,17 +225,26 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
 
             try
             {
-                var vulnDetails = await spotlightService.GetVulnerabilityDetailsAsync(aid);
-                if (vulnDetails.Count == 0)
+                var result = await spotlightService.GetVulnerabilityDetailsAsync(aid);
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get vulnerability details.");
+                }
+                else if (result.Data == null || result.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} No vulnerability details found for this device.");
                 }
                 else
                 {
-                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Found {vulnDetails.Count} vulnerabilities:");
-                    foreach (var vuln in vulnDetails)
+                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Found {result.Data.Count} vulnerabilities:");
+                    foreach (var vuln in result.Data)
                     {
-                        Console.WriteLine($" - CVE: {vuln.Cve.Id}");
+                        Console.WriteLine($" - CVE: {vuln.Cve?.Id ?? "N/A"}");
                         Console.WriteLine($"   Severity: {vuln.Severity}");
                         Console.WriteLine($"   Status: {vuln.Status}");
                         Console.WriteLine();
@@ -213,7 +253,7 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching vulnerability details: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             Console.WriteLine();
@@ -230,7 +270,16 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             try
             {
                 var result = await spotlightService.GetVulnerabilityHostsAsync(string.IsNullOrWhiteSpace(filter) ? null : filter);
-                if (result.Data.Count == 0)
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get hosts.");
+                }
+                else if (result.Data == null || result.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} No hosts found.");
                 }
@@ -245,7 +294,7 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching hosts: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             ConsoleHelpers.WaitForUser();
@@ -262,7 +311,16 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             try
             {
                 var result = await spotlightService.GetVulnerabilityRemediationsAsync(string.IsNullOrWhiteSpace(filter) ? null : filter);
-                if (result.Data.Count == 0)
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get remediations.");
+                }
+                else if (result.Data == null || result.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} No remediations found.");
                 }
@@ -277,7 +335,7 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching remediations: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             ConsoleHelpers.WaitForUser();
@@ -297,13 +355,22 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
                 var hostCount = await spotlightService.GetVulnerabilityHostCountAsync(string.IsNullOrWhiteSpace(filter) ? null : filter);
                 var remediationCount = await spotlightService.GetVulnerabilityRemediationCountAsync(string.IsNullOrWhiteSpace(filter) ? null : filter);
 
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Vulnerability Count: {vulnCount.Data}");
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Host Count: {hostCount.Data}");
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Remediation Count: {remediationCount.Data}");
+                if (vulnCount.Success && hostCount.Success && remediationCount.Success)
+                {
+                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Vulnerability Count: {vulnCount.Data}");
+                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Host Count: {hostCount.Data}");
+                    Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Remediation Count: {remediationCount.Data}");
+                }
+                else
+                {
+                    if (!vulnCount.Success) { ErrorHelpers.DisplayError(vulnCount.StructuredError); }
+                    if (!hostCount.Success) { ErrorHelpers.DisplayError(hostCount.StructuredError); }
+                    if (!remediationCount.Success) { ErrorHelpers.DisplayError(remediationCount.StructuredError); }
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching counts: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             ConsoleHelpers.WaitForUser();
@@ -318,7 +385,16 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             try
             {
                 var result = await spotlightService.GetVulnerabilityEvaluationLogicAsync();
-                if (result.Data.Count == 0)
+                if (!result.Success)
+                {
+                    if (result.StructuredError != null)
+                        ErrorHelpers.DisplayError(result.StructuredError);
+                    else if (result.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(result.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get evaluation logic.");
+                }
+                else if (result.Data == null || result.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} No evaluation logic found.");
                 }
@@ -333,13 +409,13 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching evaluation logic: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             ConsoleHelpers.WaitForUser();
             ConsoleHelpers.ClearScreen();
         }
-        public static async Task DemoGetAlertsAsync(CrowdStrikeAuthService authService, CrowdStrikeOptions options)
+        public static async Task DemoGetAlertsAsync(CrowdStrikeAuthService authService, CrowdStrikeOptions options, ILoggerFactory loggerFactory)
         {
             Console.WriteLine();
             Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🚨", "[Alerts]")} Demo: Get Falcon Alerts");
@@ -347,12 +423,21 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
             var filter = Console.ReadLine();
 
             var httpClient = new HttpClient();
-            var alertService = new AlertService(httpClient, authService, Microsoft.Extensions.Options.Options.Create(options), Microsoft.Extensions.Logging.Abstractions.NullLogger<AlertService>.Instance);
+            var alertService = new AlertService(httpClient, authService, Options.Create(options), loggerFactory.CreateLogger<AlertService>());
 
             try
             {
                 var idsResult = await alertService.GetAlertIdsAsync(string.IsNullOrWhiteSpace(filter) ? null : filter);
-                if (idsResult.Data.Count == 0)
+                if (!idsResult.Success)
+                {
+                    if (idsResult.StructuredError != null)
+                        ErrorHelpers.DisplayError(idsResult.StructuredError);
+                    else if (idsResult.Exception != null)
+                        ErrorHelpers.DisplayFriendlyError(idsResult.Exception);
+                    else
+                        Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Failed to get alerts.");
+                }
+                else if (idsResult.Data == null || idsResult.Data.Count == 0)
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} No alerts found.");
                 }
@@ -360,15 +445,22 @@ namespace ZentrixLabs.FalconConsoleDemo.Demos
                 {
                     Console.WriteLine($"{ConsoleHelpers.EmojiOrText("✅", "[Success]")} Found {idsResult.Data.Count} alert IDs.");
                     var detailsResult = await alertService.GetAlertDetailsAsync(idsResult.Data);
-                    foreach (var alert in detailsResult.Data)
+                    if (detailsResult.Success && detailsResult.Data != null)
                     {
-                        Console.WriteLine($" - [{alert.Severity}] {alert.Name} (ID: {alert.Id}) Host: {alert.Hostname} Status: {alert.Status}");
+                        foreach (var alert in detailsResult.Data)
+                        {
+                            Console.WriteLine($" - [{alert.Severity}] {alert.Name} (ID: {alert.Id}) Host: {alert.Hostname} Status: {alert.Status}");
+                        }
+                    }
+                    else if (!detailsResult.Success)
+                    {
+                        ErrorHelpers.DisplayError(detailsResult.StructuredError);
                     }
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"{ConsoleHelpers.EmojiOrText("🔥", "[Error]")} Error fetching alerts: {ex.Message}");
+                ErrorHelpers.DisplayFriendlyError(ex);
             }
 
             ConsoleHelpers.WaitForUser();

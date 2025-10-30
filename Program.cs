@@ -1,5 +1,6 @@
 ﻿namespace ZentrixLabs.FalconConsoleDemo;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ZentrixLabs.FalconSdk.Configuration;
 using ZentrixLabs.FalconSdk.Services;
@@ -36,16 +37,20 @@ class Program
         // Initialize options but leave them empty so the user can provide them interactively
         var options = new CrowdStrikeOptions();
 
+        // Set up logging
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole().SetMinimumLevel(LogLevel.Warning));
+        var logger = loggerFactory.CreateLogger<Program>();
+
         // Set up HTTP client
         var httpClient = new HttpClient();
 
         // Services will be initialized after authentication
-        var authService = new CrowdStrikeAuthService(httpClient, Options.Create(options));
-        var deviceService = new CrowdStrikeDeviceService(httpClient, authService, Options.Create(options));
-        var spotlightService = new CrowdStrikeSpotlightService(httpClient, authService, Options.Create(options));
+        var authService = new CrowdStrikeAuthService(httpClient, Options.Create(options), loggerFactory.CreateLogger<CrowdStrikeAuthService>());
+        var deviceService = new CrowdStrikeDeviceService(httpClient, authService, Options.Create(options), loggerFactory.CreateLogger<CrowdStrikeDeviceService>());
+        var spotlightService = new CrowdStrikeSpotlightService(httpClient, authService, Options.Create(options), loggerFactory.CreateLogger<CrowdStrikeSpotlightService>());
 
         // Show main menu
-        var mainMenu = new MainMenu(options, authService, deviceService, spotlightService);
+        var mainMenu = new MainMenu(options, authService, deviceService, spotlightService, loggerFactory);
         await mainMenu.ShowAsync();
     }
 }
